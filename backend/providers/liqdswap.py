@@ -24,12 +24,20 @@ class LiqdswapProvider(BaseProvider):
         start_time = time.time()
         
         try:
-            # Get token decimals from config - will be imported from config
-            from ..engine.config import TOKEN_DECIMALS
+            # Get token decimals from runner - will be imported from runner
+            from ..engine.runner import TOKEN_DECIMALS
             
             # Adjust amount by dividing by token decimals (Liqd expects decimal amount, not wei)
-            input_decimals = TOKEN_DECIMALS.get(from_token, 18)
-            adjusted_amount = from_amount / (10 ** input_decimals)
+            input_decimals = TOKEN_DECIMALS.get(from_token.lower())
+            if input_decimals is None:
+                return {
+                    "output_amount": None,
+                    "elapsed_time": time.time() - start_time,
+                    "status_code": 500,
+                    "error": f"Token {from_token} not found in TOKEN_DECIMALS mapping",
+                    "raw_response": None
+                }
+            adjusted_amount = int(from_amount) / (10 ** input_decimals)
             
             # Prepare request parameters
             params = {
@@ -60,10 +68,16 @@ class LiqdswapProvider(BaseProvider):
                 output_amount = None
                 if isinstance(data, dict) and "estimatedTotalOutput" in data:
                     try:
-                        # Liqd.ag returns the amount in decimal format already
-                        output_amount = str(float(data["estimatedTotalOutput"]))
+                        raw_output = data["estimatedTotalOutput"]
+                        print(f"🔍 Liqdswap RAW OUTPUT: {raw_output}")
+                        # Liqd.ag returns the amount in decimal format already - no conversion needed!
+                        output_amount = str(float(raw_output))
+                        print(f"✅ Liqdswap FINAL OUTPUT (no conversion): {output_amount}")
                     except (ValueError, TypeError):
+                        print(f"❌ Liqdswap: Error converting raw output to float")
                         output_amount = None
+                else:
+                    print(f"❌ Liqdswap: No estimatedTotalOutput found in response")
                 
                 return {
                     "output_amount": output_amount,

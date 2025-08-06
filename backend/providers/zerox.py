@@ -14,7 +14,7 @@ class ZeroxProvider(BaseProvider):
 
     @property
     def supported_chains(self) -> List[str]:
-        return ["1", "10", "56", "137", "42161", "999",  "8453", "43114"  ]  # Ethereum, BNB, Polygon, Arbitrum, HyperEVM, Base, Avalanche
+        return ["1", "10", "56", "137", "42161", "8453", "43114"  ]  # Ethereum, BNB, Polygon, Arbitrum, HyperEVM, Base, Avalanche
 
     def get_quote(self, chain: str, from_token: str, to_token: str, from_amount: int, user_address: str = USER_ADDRESS):
         headers = {
@@ -36,9 +36,42 @@ class ZeroxProvider(BaseProvider):
             response = requests.get(ZEROX_URL, headers=headers, params=params, timeout=10)
             elapsed_time = time.perf_counter() - start_time
             response.raise_for_status()
+            
+            # Extract raw output amount
+            raw_output = response.json().get("buyAmount")
+            formatted_output = None
+            
+            print(f"🔍 0x RAW OUTPUT: {raw_output}")
+            
+            if raw_output:
+                try:
+                    # Import TOKEN_DECIMALS for decimal conversion
+                    from ..engine.runner import TOKEN_DECIMALS
+                    
+                    # Convert raw amount to decimal format
+                    output_decimals = TOKEN_DECIMALS.get(to_token.lower())
+                    print(f"🔢 0x: Output token {to_token} has {output_decimals} decimals")
+                    
+                    if output_decimals is not None:
+                        raw_float = float(raw_output)
+                        converted_amount = raw_float / (10 ** output_decimals)
+                        formatted_output = str(converted_amount)
+                        print(f"🧮 0x CONVERSION: {raw_float} ÷ 10^{output_decimals} = {converted_amount}")
+                        print(f"✅ 0x FINAL OUTPUT: {formatted_output}")
+                    else:
+                        print(f"⚠️ 0x: Token {to_token} not found in TOKEN_DECIMALS, returning raw amount")
+                        formatted_output = str(raw_output)
+                        print(f"❌ 0x FINAL OUTPUT (raw): {formatted_output}")
+                except Exception as e:
+                    print(f"⚠️ 0x: Error converting output amount: {e}, returning raw amount")
+                    formatted_output = str(raw_output)
+                    print(f"❌ 0x FINAL OUTPUT (error): {formatted_output}")
+            else:
+                print(f"❌ 0x: No raw output found")
+            
             return {
                 "name": self.name,
-                "output_amount": response.json().get("buyAmount"),
+                "output_amount": formatted_output,
                 "elapsed_time": elapsed_time,
                 "status_code": response.status_code,
                 "raw_response": response.json(),

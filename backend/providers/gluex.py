@@ -43,9 +43,42 @@ class GluexProvider(BaseProvider):
             response = requests.post(GLUEX_URL, headers=headers, json=body, timeout=10)
             elapsed_time = time.perf_counter() - start_time
             response.raise_for_status()
+            
+            # Extract raw output amount
+            raw_output = response.json().get("result", {}).get("outputAmount")
+            formatted_output = None
+            
+            print(f"🔍 GlueX RAW OUTPUT: {raw_output}")
+            
+            if raw_output:
+                try:
+                    # Import TOKEN_DECIMALS for decimal conversion
+                    from ..engine.runner import TOKEN_DECIMALS
+                    
+                    # Convert raw amount to decimal format
+                    output_decimals = TOKEN_DECIMALS.get(to_token.lower())
+                    print(f"🔢 GlueX: Output token {to_token} has {output_decimals} decimals")
+                    
+                    if output_decimals is not None:
+                        raw_float = float(raw_output)
+                        converted_amount = raw_float / (10 ** output_decimals)
+                        formatted_output = str(converted_amount)
+                        print(f"🧮 GlueX CONVERSION: {raw_float} ÷ 10^{output_decimals} = {converted_amount}")
+                        print(f"✅ GlueX FINAL OUTPUT: {formatted_output}")
+                    else:
+                        print(f"⚠️ GlueX: Token {to_token} not found in TOKEN_DECIMALS, returning raw amount")
+                        formatted_output = str(raw_output)
+                        print(f"❌ GlueX FINAL OUTPUT (raw): {formatted_output}")
+                except Exception as e:
+                    print(f"⚠️ GlueX: Error converting output amount: {e}, returning raw amount")
+                    formatted_output = str(raw_output)
+                    print(f"❌ GlueX FINAL OUTPUT (error): {formatted_output}")
+            else:
+                print(f"❌ GlueX: No raw output found")
+            
             return {
                 "name": self.name,
-                "output_amount": response.json().get("result", {}).get("outputAmount"),
+                "output_amount": formatted_output,
                 "elapsed_time": elapsed_time,
                 "status_code": response.status_code,
                 "raw_response": response.json(),

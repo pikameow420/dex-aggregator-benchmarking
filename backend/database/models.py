@@ -18,10 +18,12 @@ class TradeResult(Base):
     run_id = Column(Integer, ForeignKey('benchmark_runs.id'))
     chain = Column(String)
     pair = Column(String)
-    from_token = Column(String)
-    to_token = Column(String)
+    from_token = Column(String)  # Contract address
+    to_token = Column(String)    # Contract address
+    from_token_symbol = Column(String)  # Human-readable symbol (e.g., "USDC")
+    to_token_symbol = Column(String)    # Human-readable symbol (e.g., "WETH")
     amount_usd = Column(Float)
-    input_amount = Column(String) 
+    input_amount = Column(String)
     
     run = relationship("BenchmarkRun", back_populates="trades")
     provider_results = relationship("ProviderResult", back_populates="trade")

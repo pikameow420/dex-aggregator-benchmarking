@@ -4,18 +4,18 @@ import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api';
 import type { ProviderStats } from '@/lib/api';
 
-export function StatsOverview() {
-  const { data: summaryData, isLoading: summaryLoading, error: summaryError } = useQuery({
-    queryKey: ['summary'],
-    queryFn: api.getSummary,
+interface StatsOverviewProps {
+  selectedChain: string;
+}
+
+export function StatsOverview({ selectedChain }: StatsOverviewProps) {
+  // Use ONLY the analytics endpoint - it provides everything we need
+  const { data: analyticsData, isLoading, error } = useQuery({
+    queryKey: ['analytics', selectedChain],
+    queryFn: () => api.getWinRates(selectedChain === 'all' ? undefined : selectedChain),
   });
 
-  const { data: winRatesData, isLoading: winRatesLoading, error: winRatesError } = useQuery({
-    queryKey: ['winRates'],
-    queryFn: () => api.getWinRates(),
-  });
-
-  if (summaryLoading || winRatesLoading) {
+  if (isLoading) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {[...Array(6)].map((_, i) => (
@@ -34,24 +34,24 @@ export function StatsOverview() {
     );
   }
 
-  if (summaryError || winRatesError) {
+  if (error) {
     return (
       <Card className="col-span-full">
         <CardContent className="pt-6">
           <p className="text-red-500">
-            Error loading data: {summaryError?.message || winRatesError?.message}
+            Error loading data: {error.message}
           </p>
         </CardContent>
       </Card>
     );
   }
 
-  // Use win rates data as primary source, fallback to summary
-  const providerData = winRatesData?.provider_analytics || summaryData?.provider_stats || {};
-  const runInfo = winRatesData || summaryData;
+  // Use analytics data - clean and simple
+  const providerData = analyticsData?.provider_analytics || {};
+  const runInfo = analyticsData;
 
   // Calculate overall stats
-  const totalTrades = winRatesData?.total_trades_analyzed || 0;
+  const totalTrades = analyticsData?.total_trades_analyzed || 0;
   const totalProviders = Object.keys(providerData).length;
 
   // Find top performer by win rate

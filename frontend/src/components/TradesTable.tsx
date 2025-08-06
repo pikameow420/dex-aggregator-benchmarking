@@ -7,9 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api } from '@/lib/api';
 import type { DetailedTradeResult } from '@/lib/api';
+import { CHAIN_NAMES } from '@/constants/chains';
 
-export function TradesTable() {
-  const [selectedChain, setSelectedChain] = useState<string>('all');
+
+interface TradesTableProps {
+  selectedChain: string;
+  onChainChange: (chain: string) => void;
+}
+
+export function TradesTable({ selectedChain, onChainChange }: TradesTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
 
@@ -24,7 +30,7 @@ export function TradesTable() {
   });
 
   const { data: chainPerformance } = useQuery({
-    queryKey: ['chainPerformance'],
+    queryKey: ['chainPerformance'], 
     queryFn: api.getChainPerformance,
   });
 
@@ -38,6 +44,7 @@ export function TradesTable() {
     ? Object.keys(chainPerformance.chain_analytics) 
     : [];
 
+  // Note: Provider filtering logic available for future 
   if (isLoading) {
     return (
       <Card>
@@ -122,7 +129,7 @@ export function TradesTable() {
     const colorMap: Record<string, string> = {
       'GlueX': 'bg-lime-500',
       '0x': 'bg-purple-500', 
-      'ODOS': 'bg-blue-500',
+      'Odos': 'bg-blue-500',
       'Enso': 'bg-orange-500',
       '1inch': 'bg-red-500',
       'Liqdswap': 'bg-cyan-500',
@@ -154,7 +161,7 @@ export function TradesTable() {
           </div>
           
           <div className="flex gap-2">
-            <Select value={selectedChain} onValueChange={setSelectedChain}>
+            <Select value={selectedChain} onValueChange={onChainChange}>
               <SelectTrigger className="w-40 text-white">
                 <SelectValue placeholder="Filter by chain" />
               </SelectTrigger>
@@ -162,7 +169,7 @@ export function TradesTable() {
                 <SelectItem value="all" className="text-white">All Chains</SelectItem>
                 {availableChains.map((chain) => (
                   <SelectItem key={chain} value={chain}>
-                    Chain {chain}
+                    {CHAIN_NAMES[chain] || `Chain ${chain}`}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -176,56 +183,74 @@ export function TradesTable() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-16">Chain</TableHead>
-                <TableHead className="min-w-32">Trading Pair</TableHead>
+                <TableHead className="w-20">Chain</TableHead>
+                <TableHead className="w-24">From Token</TableHead>
+                <TableHead className="w-24">To Token</TableHead>
                 <TableHead className="w-24">Amount USD</TableHead>
-                <TableHead className="w-20">GlueX Time</TableHead>
-                <TableHead className="w-20">0x Time</TableHead>
-                <TableHead className="w-20">ODOS Time</TableHead>
-                <TableHead className="w-20">Enso Time</TableHead>
-                <TableHead className="w-20">1inch Time</TableHead>
-                <TableHead className="w-20">Liqdswap Time</TableHead>
-                <TableHead className="w-32">GlueX Output</TableHead>
-                <TableHead className="w-32">0x Output</TableHead>
-                <TableHead className="w-32">ODOS Output</TableHead>
-                <TableHead className="w-32">Enso Output</TableHead>
-                <TableHead className="w-32">1inch Output</TableHead>
-                <TableHead className="w-32">Liqdswap Output</TableHead>
-                <TableHead className="w-28">Output Diff</TableHead>
                 <TableHead className="w-24">Winner</TableHead>
+                <TableHead className="w-28">Response Time</TableHead>
+                <TableHead className="w-32">Winning Quote</TableHead>
+                <TableHead className="w-32">Runner-Up Difference</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {results.map((result: DetailedTradeResult, index: number) => (
-                <TableRow key={index} className="hover:bg-muted/50">
-                  <TableCell className="font-mono text-sm">{result.chain}</TableCell>
-                  <TableCell className="font-medium text-sm">{result.trading_pair}</TableCell>
-                  <TableCell className="text-right font-medium">{formatUSD(result.amount_usd)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result.gluex_time)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result.zerox_time)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result.odos_time)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result.enso_time)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result["1inch_time"])}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">{formatTime(result.liqdswap_time)}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result.gluex_output)}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result.zerox_output)}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result.odos_output)}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result.enso_output)}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result["1inch_output"])}</TableCell>
-                  <TableCell className="text-right text-xs font-mono">{formatOutput(result.liqdswap_output)}</TableCell>
-                  <TableCell className="text-right text-sm font-mono">
-                    {formatDifference(result.output_diff)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge 
-                      variant="secondary" 
-                      className={`text-white ${getWinnerBadgeColor(result.winner)}`}
-                    >
-                      {result.winner}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {results.map((result: DetailedTradeResult, index: number) => {
+                // Get winner data
+                const getWinnerData = (result: DetailedTradeResult) => {
+                  const winner = result.winner;
+                  if (winner === 'All Error') return { time: null, output: null };
+                  
+                  const providerMap: Record<string, { timeKey: keyof DetailedTradeResult, outputKey: keyof DetailedTradeResult }> = {
+                    'GlueX': { timeKey: 'gluex_time', outputKey: 'gluex_output' },
+                    '0x': { timeKey: 'zerox_time', outputKey: 'zerox_output' },
+                    'Odos': { timeKey: 'odos_time', outputKey: 'odos_output' },
+                    'Enso': { timeKey: 'enso_time', outputKey: 'enso_output' },
+                    '1inch': { timeKey: '1inch_time', outputKey: '1inch_output' },
+                    'Liqdswap': { timeKey: 'liqdswap_time', outputKey: 'liqdswap_output' }
+                  };
+                  
+                  const providerData = providerMap[winner];
+                  if (!providerData) return { time: null, output: null };
+                  
+                  return {
+                    time: result[providerData.timeKey] as number | null,
+                    output: result[providerData.outputKey] as string | null
+                  };
+                };
+
+                const winnerData = getWinnerData(result);
+                // Use the clean token symbols directly from the database
+                const fromToken = result.from_token || 'Unknown';
+                const toToken = result.to_token || 'Unknown';
+
+                return (
+                  <TableRow key={index} className="hover:bg-muted/50">
+                    <TableCell className="font-mono text-sm">
+                      {CHAIN_NAMES[result.chain] || result.chain}
+                    </TableCell>
+                    <TableCell className="font-medium text-sm">{fromToken}</TableCell>
+                    <TableCell className="font-medium text-sm">{toToken}</TableCell>
+                    <TableCell className="text-right font-medium">{formatUSD(result.amount_usd)}</TableCell>
+                    <TableCell>
+                      <Badge 
+                        variant="secondary" 
+                        className={`text-white ${getWinnerBadgeColor(result.winner)}`}
+                      >
+                        {result.winner}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right text-sm font-mono">
+                      {formatTime(winnerData.time)}
+                    </TableCell>
+                    <TableCell className="text-right text-xs font-mono">
+                      {formatOutput(winnerData.output)}
+                    </TableCell>
+                    <TableCell className="text-right text-sm font-mono">
+                      {formatDifference(result.output_diff)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

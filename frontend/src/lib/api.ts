@@ -11,16 +11,11 @@ export interface ProviderStats {
   total_wins: number;
 }
 
-export interface SummaryResponse {
+export interface WinRatesResponse {
   run_id: number;
-  run_start_time: string;
-  provider_stats: Record<string, ProviderStats>;
-}
-
-export interface ChainSummaryResponse {
-  run_id: number;
-  chain: string;
-  provider_stats: Record<string, ProviderStats>;
+  run_date: string;
+  provider_analytics: Record<string, ProviderStats>;
+  total_trades_analyzed: number;
 }
 
 export interface BenchmarkRun {
@@ -42,8 +37,10 @@ export interface ChainPerformance {
 export interface DetailedTradeResult {
   chain: string;
   trading_pair: string;
-  from_address: string;
-  to_address: string;
+  from_token: string;      // Human-readable symbol (e.g., "USDC")
+  to_token: string;        // Human-readable symbol (e.g., "WETH")
+  from_address: string;    // Contract address
+  to_address: string;      // Contract address
   amount_usd: number;
   gluex_time: number | null;
   zerox_time: number | null;
@@ -79,38 +76,11 @@ export interface DetailedResultsResponse {
 
 // API functions
 export const api = {
-  // Get latest summary across all chains
-  getSummary: async (): Promise<SummaryResponse> => {
-    const response = await fetch(`${API_BASE_URL}/summary/latest`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch summary');
-    }
-    return response.json();
-  },
-
-  // Get summary for specific chain
-  getChainSummary: async (chain: string): Promise<ChainSummaryResponse> => {
-    const response = await fetch(`${API_BASE_URL}/summary/chain/${chain}`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch summary for chain ${chain}`);
-    }
-    return response.json();
-  },
-
-  // Get all benchmark runs
+  // Get all benchmark runs (kept for future use)
   getRuns: async (): Promise<BenchmarkRun[]> => {
     const response = await fetch(`${API_BASE_URL}/runs`);
     if (!response.ok) {
       throw new Error('Failed to fetch runs');
-    }
-    return response.json();
-  },
-
-  // Get performance summary (detailed CSV-like data)
-  getPerformanceSummary: async () => {
-    const response = await fetch(`${API_BASE_URL}/analytics/performance-summary`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch performance summary');
     }
     return response.json();
   },
@@ -145,7 +115,7 @@ export const api = {
   },
 
   // Win rates from analytics
-  getWinRates: async (chain?: string, runId?: number): Promise<{ run_id: number; run_date: string; provider_analytics: Record<string, ProviderStats>; total_trades_analyzed: number }> => {
+  getWinRates: async (chain?: string, runId?: number): Promise<WinRatesResponse> => {
     const params = new URLSearchParams();
     if (chain) params.append('chain', chain);
     if (runId) params.append('run_id', runId.toString());

@@ -14,7 +14,7 @@ class OneinchProvider(BaseProvider):
 
     @property
     def supported_chains(self) -> List[str]:
-        return ["1", "10", "56", "100", "137", "42161", "999",  "8453", "43114"]  # Ethereum, BNB, Polygon, Arbitrum, HyperEVM, Base, Avalanche
+        return ["1", "10", "56", "100", "137", "42161",  "8453", "43114"]  # Ethereum, BNB, Polygon, Arbitrum, HyperEVM, Base, Avalanche
     
     def get_quote(self, chain: str, from_token: str, to_token: str, from_amount: int, user_address: str = None):
         url = f"{ONEINCH_URL}/{chain}/quote"
@@ -35,9 +35,41 @@ class OneinchProvider(BaseProvider):
             elapsed_time = time.perf_counter() - start_time
             response.raise_for_status()
             
+            # Extract raw output amount
+            raw_output = response.json().get("dstAmount")
+            formatted_output = None
+            
+            print(f"🔍 1inch RAW OUTPUT: {raw_output}")
+            
+            if raw_output:
+                try:
+                    # Import TOKEN_DECIMALS for decimal conversion
+                    from ..engine.runner import TOKEN_DECIMALS
+                    
+                    # Convert raw amount to decimal format
+                    output_decimals = TOKEN_DECIMALS.get(to_token.lower())
+                    print(f"🔢 1inch: Output token {to_token} has {output_decimals} decimals")
+                    
+                    if output_decimals is not None:
+                        raw_float = float(raw_output)
+                        converted_amount = raw_float / (10 ** output_decimals)
+                        formatted_output = str(converted_amount)
+                        print(f"🧮 1inch CONVERSION: {raw_float} ÷ 10^{output_decimals} = {converted_amount}")
+                        print(f"✅ 1inch FINAL OUTPUT: {formatted_output}")
+                    else:
+                        print(f"⚠️ 1inch: Token {to_token} not found in TOKEN_DECIMALS, returning raw amount")
+                        formatted_output = str(raw_output)
+                        print(f"❌ 1inch FINAL OUTPUT (raw): {formatted_output}")
+                except Exception as e:
+                    print(f"⚠️ 1inch: Error converting output amount: {e}, returning raw amount")
+                    formatted_output = str(raw_output)
+                    print(f"❌ 1inch FINAL OUTPUT (error): {formatted_output}")
+            else:
+                print(f"❌ 1inch: No raw output found")
+            
             return {
                 "name": self.name,
-                "output_amount": response.json().get("dstAmount"),
+                "output_amount": formatted_output,
                 "elapsed_time": elapsed_time,
                 "status_code": response.status_code,
                 "raw_response": response.json(),

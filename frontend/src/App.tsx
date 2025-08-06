@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { StatsOverview } from './components/StatsOverview'
 import { TradesTable } from './components/TradesTable'
 
 function App() {
+  const [selectedChain, setSelectedChain] = useState<string>('all');
+  
   return (
     <div className="min-h-screen bg-background flex flex-col w-full">
       {/* Header */}
@@ -32,7 +35,7 @@ function App() {
                 Latest benchmark results and provider performance metrics
               </p>
             </div>
-            <StatsOverview />
+            <StatsOverview selectedChain={selectedChain} />
           </section>
 
           {/* Detailed Results Section */}
@@ -43,7 +46,7 @@ function App() {
                 Complete trading data with provider times, outputs, and winner analysis
               </p>
             </div>
-            <TradesTable />
+            <TradesTable selectedChain={selectedChain} onChainChange={setSelectedChain} />
           </section>
         </div>
       </main>
@@ -53,7 +56,7 @@ function App() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
-              © 2024 DEX Aggregator Benchmark Platform
+              © 2025 DEX Aggregator Benchmark Platform
             </p>
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
               <span>Powered by FastAPI & React</span>

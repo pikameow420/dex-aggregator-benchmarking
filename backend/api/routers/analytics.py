@@ -59,8 +59,10 @@ def get_detailed_benchmark_results(
         result_record = {
             "chain": trade.chain,
             "trading_pair": trade.pair,
-            "from_address": trade.from_token,
-            "to_address": trade.to_token,
+            "from_token": trade.from_token_symbol,      # Human-readable symbol (e.g., "USDC")
+            "to_token": trade.to_token_symbol,          # Human-readable symbol (e.g., "WETH")
+            "from_address": trade.from_token,           # Contract address
+            "to_address": trade.to_token,               # Contract address
             "amount_usd": trade.amount_usd,
             # Initialize provider times and outputs
             "gluex_time": None,

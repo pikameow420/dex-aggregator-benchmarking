@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .routers import analytics, runs, providers, summary
+from .routers import analytics, runs
 
 app = FastAPI(
     title="DEX Aggregator Benchmark API",
@@ -23,6 +23,4 @@ def read_root():
 
 # Include routers
 app.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
-app.include_router(runs.router, prefix="/runs", tags=["runs"])
-app.include_router(providers.router, prefix="/provider-results", tags=["providers"])
-app.include_router(summary.router, prefix="/summary", tags=["summary"]) 
+app.include_router(runs.router, prefix="/runs", tags=["runs"]) 
